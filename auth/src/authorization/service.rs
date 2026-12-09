@@ -10,7 +10,12 @@ use uuid::Uuid;
 use crate::Result;
 #[cfg(feature = "authorization")]
 use crate::authorization::TokenScope;
-use crate::authorization::{AuthorizationPrincipal, PermissionScope};
+use crate::authorization::{
+	AuthorizationPrincipal,
+	InstitutionPermissions,
+	LocationPermissions,
+	PermissionScope,
+};
 #[cfg(feature = "authorization")]
 use crate::client::{HttpAuthenticated, HttpClient};
 #[cfg(feature = "authorization")]
@@ -44,6 +49,52 @@ pub enum AuthorizationRequirements {
 		/// Required bits from the flag type matching `scope`.
 		permission: i64,
 	},
+}
+
+impl AuthorizationRequirements {
+	/// Create a new [`AuthorizationRequirements::Any`] combination
+	#[inline]
+	#[must_use]
+	pub fn any<const N: usize>(requirements: [Self; N]) -> Self {
+		Self::Any(requirements.into())
+	}
+
+	/// Create a new [`AuthorizationRequirements::All`] combination
+	#[inline]
+	#[must_use]
+	pub fn all<const N: usize>(requirements: [Self; N]) -> Self {
+		Self::All(requirements.into())
+	}
+
+	/// Create a new [`AuthorizationRequirements::Permission`] requirement
+	/// for a location with the given ID
+	#[inline]
+	#[must_use]
+	pub fn location_permission(
+		location_id: Uuid,
+		permissions: LocationPermissions,
+	) -> Self {
+		Self::Permission {
+			scope:      PermissionScope::Location,
+			id:         location_id,
+			permission: permissions.bits(),
+		}
+	}
+
+	/// Create a new [`AuthorizationRequirements::Permission`] requirement
+	/// for an institution with the given ID
+	#[inline]
+	#[must_use]
+	pub fn institution_permission(
+		institution_id: Uuid,
+		permissions: InstitutionPermissions,
+	) -> Self {
+		Self::Permission {
+			scope:      PermissionScope::Location,
+			id:         institution_id,
+			permission: permissions.bits(),
+		}
+	}
 }
 
 /// Request used to authorize one subject against a permission rule tree.
