@@ -2,7 +2,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use axum::RequestPartsExt;
-use axum::extract::{FromRef, FromRequestParts};
+use axum::extract::{FromRef, FromRequestParts, OptionalFromRequestParts};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum_extra::TypedHeader;
@@ -291,6 +291,30 @@ where
 	}
 }
 
+impl<S> OptionalFromRequestParts<S> for JwtSession
+where
+	S: Send + Sync,
+	Arc<BlokmapAuthAdapter>: FromRef<S>,
+{
+	type Rejection = Error;
+
+	async fn from_request_parts(
+		parts: &mut Parts,
+		state: &S,
+	) -> Result<Option<Self>> {
+		let Ok(session) =
+			<JwtSession as FromRequestParts<S>>::from_request_parts(
+				parts, state,
+			)
+			.await
+		else {
+			return Ok(None);
+		};
+
+		Ok(Some(session))
+	}
+}
+
 impl<S> FromRequestParts<S> for ProfileSession
 where
 	S: Send + Sync,
@@ -299,8 +323,35 @@ where
 	type Rejection = Error;
 
 	async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self> {
-		let session = JwtSession::from_request_parts(parts, state).await?;
+		let session = <JwtSession as FromRequestParts<S>>::from_request_parts(
+			parts, state,
+		)
+		.await?;
 		Self::try_from(session)
+	}
+}
+
+impl<S> OptionalFromRequestParts<S> for ProfileSession
+where
+	S: Send + Sync,
+	Arc<BlokmapAuthAdapter>: FromRef<S>,
+{
+	type Rejection = Error;
+
+	async fn from_request_parts(
+		parts: &mut Parts,
+		state: &S,
+	) -> Result<Option<Self>> {
+		let Ok(session) =
+			<ProfileSession as FromRequestParts<S>>::from_request_parts(
+				parts, state,
+			)
+			.await
+		else {
+			return Ok(None);
+		};
+
+		Ok(Some(session))
 	}
 }
 
@@ -312,8 +363,35 @@ where
 	type Rejection = Error;
 
 	async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self> {
-		let session = JwtSession::from_request_parts(parts, state).await?;
+		let session = <JwtSession as FromRequestParts<S>>::from_request_parts(
+			parts, state,
+		)
+		.await?;
 		Self::try_from(session)
+	}
+}
+
+impl<S> OptionalFromRequestParts<S> for AdminSession
+where
+	S: Send + Sync,
+	Arc<BlokmapAuthAdapter>: FromRef<S>,
+{
+	type Rejection = Error;
+
+	async fn from_request_parts(
+		parts: &mut Parts,
+		state: &S,
+	) -> Result<Option<Self>> {
+		let Ok(session) =
+			<AdminSession as FromRequestParts<S>>::from_request_parts(
+				parts, state,
+			)
+			.await
+		else {
+			return Ok(None);
+		};
+
+		Ok(Some(session))
 	}
 }
 
@@ -325,7 +403,34 @@ where
 	type Rejection = Error;
 
 	async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self> {
-		let session = JwtSession::from_request_parts(parts, state).await?;
+		let session = <JwtSession as FromRequestParts<S>>::from_request_parts(
+			parts, state,
+		)
+		.await?;
 		Self::try_from(session)
+	}
+}
+
+impl<S> OptionalFromRequestParts<S> for DeviceSession
+where
+	S: Send + Sync,
+	Arc<BlokmapAuthAdapter>: FromRef<S>,
+{
+	type Rejection = Error;
+
+	async fn from_request_parts(
+		parts: &mut Parts,
+		state: &S,
+	) -> Result<Option<Self>> {
+		let Ok(session) =
+			<DeviceSession as FromRequestParts<S>>::from_request_parts(
+				parts, state,
+			)
+			.await
+		else {
+			return Ok(None);
+		};
+
+		Ok(Some(session))
 	}
 }
