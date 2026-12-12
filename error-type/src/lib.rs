@@ -1,5 +1,7 @@
 //! Low-cardinality error names for the OpenTelemetry `error.type` attribute.
 use std::fmt::Display;
+use std::rc::Rc;
+use std::sync::Arc;
 
 pub use error_type_derive::ErrorType;
 use opentelemetry::trace::Status;
@@ -26,6 +28,14 @@ impl<E: ErrorType + ?Sized> ErrorType for &E {
 
 impl<E: ErrorType + ?Sized> ErrorType for Box<E> {
 	fn error_type(&self) -> &'static str { (**self).error_type() }
+}
+
+impl<E: ErrorType + ?Sized> ErrorType for Rc<E> {
+	fn error_type(&self) -> &'static str { self.as_ref().error_type() }
+}
+
+impl<E: ErrorType + ?Sized> ErrorType for Arc<E> {
+	fn error_type(&self) -> &'static str { self.as_ref().error_type() }
 }
 
 #[cfg(feature = "deadpool-diesel")]
