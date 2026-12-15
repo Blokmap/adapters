@@ -332,3 +332,45 @@ async fn works_as_axum_router_layer() {
 		.map(|kv| kv.value.to_string());
 	assert_eq!(route.as_deref(), Some("/items/{id}"));
 }
+
+#[derive(Debug, error_type::ErrorType)]
+enum HandlerError {
+	DatabaseUnavailable,
+}
+
+impl std::fmt::Display for HandlerError {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.write_str("the database is unavailable")
+	}
+}
+
+#[tokio::test]
+async fn service_errors_record_their_error_type() {
+	let h = Harness::new();
+	let svc = h.layer().layer(service_fn(|_req: TestRequest| {
+		async { Err::<Response<Body>, _>(HandlerError::DatabaseUnavailable) }
+	}));
+
+	assert!(svc.oneshot(request(None)).await.is_err());
+
+	let span = h.only_span();
+	let error_type = span
+		.attributes
+		.iter()
+		.find(|kv| kv.key.as_str() == ERROR_TYPE)
+		.map(|kv| kv.value.to_string());
+	assert_eq!(error_type.as_deref(), Some("database_unavailable"));
+
+	let durations = h.data_points(HTTP_SERVER_REQUEST_DURATION);
+	assert_eq!(durations.len(), 1);
+	assert!(
+		durations[0].0.contains(&(
+			ERROR_TYPE.to_owned(),
+			"database_unavailable".to_owned()
+		))
+	);
+
+	// The active request is released on the error path as well
+	let active = h.data_points(HTTP_SERVER_ACTIVE_REQUESTS);
+	assert_eq!(active.iter().map(|(_, v)| v).sum::<i64>(), 0);
+}

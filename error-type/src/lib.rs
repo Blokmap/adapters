@@ -1,4 +1,5 @@
 //! Low-cardinality error names for the OpenTelemetry `error.type` attribute.
+use std::convert::Infallible;
 use std::fmt::Display;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -20,6 +21,11 @@ pub trait ErrorType {
 pub trait RecordError {
 	#[must_use]
 	fn record_err(self) -> Self;
+}
+
+/// Lets infallible services (e.g. an axum `Router`) satisfy `ErrorType` bounds
+impl ErrorType for Infallible {
+	fn error_type(&self) -> &'static str { match *self {} }
 }
 
 impl<E: ErrorType + ?Sized> ErrorType for &E {

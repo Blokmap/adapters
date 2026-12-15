@@ -1832,6 +1832,7 @@ dependencies = [
  "axum",
  "bytes",
  "deadpool-diesel",
+ "error-type",
  "http-body",
  "opentelemetry",
  "opentelemetry-appender-tracing",

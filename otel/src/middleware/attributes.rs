@@ -27,10 +27,6 @@ use tracing::{Level, Span};
 /// Value of `http.request.method` for methods not known to semconv
 const OTHER_METHOD: &str = "_OTHER";
 
-/// Value of `error.type` when the inner service failed without producing a
-/// response
-pub const OTHER_ERROR: &str = "_OTHER";
-
 /// The low cardinality attributes of an HTTP server request that are used as
 /// metric labels
 ///

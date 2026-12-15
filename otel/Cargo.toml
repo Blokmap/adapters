@@ -14,6 +14,7 @@ middleware = [
 	"dep:pin-project",
 	"dep:bytes",
 	"dep:opentelemetry-http",
+	"dep:error-type",
 ]
 
 metrics = ["axum-metrics", "database-metrics", "host-metrics", "tokio-metrics"]
@@ -36,6 +37,7 @@ tracing = "0.1.44"
 pin-project = { version = "1.2.0", optional = true }
 bytes = { version = "1.12.2", optional = true }
 opentelemetry-http = { version = "0.33.1", optional = true, default-features = false }
+error-type = { path = "../error-type", optional = true }
 
 opentelemetry = "0.33.1"
 opentelemetry-appender-tracing = "0.33.1"

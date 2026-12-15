@@ -7,7 +7,7 @@ use opentelemetry::{KeyValue, StringValue};
 use tracing::Span;
 
 use crate::metrics::AxumMetrics;
-use crate::middleware::attributes::{HttpMetricAttributes, OTHER_ERROR};
+use crate::middleware::attributes::HttpMetricAttributes;
 
 /// Tracks a request in `http.server.active_requests` for as long as it lives
 ///
@@ -92,11 +92,12 @@ impl PreResponseInstrumentation {
 		}
 	}
 
-	/// The inner service failed without producing a response
-	pub fn fail(self) {
+	/// The inner service failed with an error of type `error_type` without
+	/// producing a response
+	pub fn fail(self, error_type: &'static str) {
 		let labels = self
 			.attributes
-			.response_labels(None, Some(StringValue::from(OTHER_ERROR)));
+			.response_labels(None, Some(StringValue::from(error_type)));
 
 		let duration = self.req_start.elapsed().as_secs_f64();
 		self.active.metrics.request_duration.record(duration, &labels);

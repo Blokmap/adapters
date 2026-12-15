@@ -6,6 +6,11 @@
 //!
 //! Incoming W3C `traceparent` headers are handled according to the
 //! configured [`TraceParentPolicy`].
+//!
+//! The wrapped service's error type must implement [`ErrorType`] so failed
+//! requests get a low cardinality `error.type`. Infallible services (such as
+//! an axum `Router`) satisfy this through the impl for
+//! [`Infallible`](std::convert::Infallible).
 
 use std::pin::Pin;
 use std::sync::Arc;
@@ -15,6 +20,7 @@ use std::time::Instant;
 
 use axum::extract::Request;
 use axum::http::Response;
+use error_type::ErrorType;
 use http_body::Body;
 use opentelemetry_semantic_conventions::trace::{
 	ERROR_TYPE,
@@ -34,7 +40,7 @@ mod response;
 #[cfg(test)]
 mod tests;
 
-use attributes::{HttpMetricAttributes, OTHER_ERROR};
+use attributes::HttpMetricAttributes;
 use instrumentation::PreResponseInstrumentation;
 pub use propagation::TraceParentPolicy;
 use request::InstrumentedRequestBody;
@@ -116,7 +122,7 @@ where
 			Request<InstrumentedRequestBody<ReqBody>>,
 			Response = Response<ResBody>,
 		>,
-	S::Error: std::fmt::Display + 'static,
+	S::Error: ErrorType + std::fmt::Display + 'static,
 	ReqBody: Body,
 	ResBody: Body,
 {
@@ -183,7 +189,7 @@ impl<F, E, ResBody> Future for ResponseFuture<F>
 where
 	F: Future<Output = Result<Response<ResBody>, E>>,
 	ResBody: Body,
-	E: std::fmt::Display + 'static,
+	E: ErrorType + std::fmt::Display + 'static,
 {
 	type Output = Result<Response<InstrumentedResponseBody<ResBody>>, E>;
 
@@ -201,10 +207,10 @@ where
 		let mut res = match res_result {
 			Ok(res) => res,
 			Err(err) => {
-				// The error is not restricted to a known type, so its type
-				// cannot be recorded with low cardinality as required for
-				// `error.type`
-				this.span.record(ERROR_TYPE, OTHER_ERROR);
+				// `ErrorType` yields a static, low cardinality name as
+				// required for `error.type`
+				let error_type = err.error_type();
+				this.span.record(ERROR_TYPE, error_type);
 				this.span.record("otel.status_code", "error");
 
 				// See <https://opentelemetry.io/docs/specs/semconv/http/http-exceptions/#http-server-request-exception>
@@ -216,7 +222,7 @@ where
 					);
 				});
 
-				inst.fail();
+				inst.fail(error_type);
 				return Poll::Ready(Err(err));
 			},
 		};

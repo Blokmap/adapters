@@ -134,3 +134,9 @@ fn compile_errors() {
 	let t = trybuild::TestCases::new();
 	t.compile_fail("tests/ui/*.rs");
 }
+
+#[test]
+fn infallible_implements_error_type() {
+	fn assert_impl<E: ErrorType>() {}
+	assert_impl::<std::convert::Infallible>();
+}
