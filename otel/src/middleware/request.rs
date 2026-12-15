@@ -8,7 +8,6 @@ use http_body::{Body, Frame, SizeHint};
 use pin_project::pin_project;
 
 #[pin_project]
-#[repr(C)]
 pub struct InstrumentedRequestBody<B: Body> {
 	#[pin]
 	body:              B,

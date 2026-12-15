@@ -8,7 +8,6 @@ use pin_project::pin_project;
 use crate::middleware::instrumentation::PostResponseInstrumentation;
 
 #[pin_project]
-#[repr(C)]
 pub struct InstrumentedResponseBody<B: Body> {
 	#[pin]
 	body: B,
@@ -26,16 +25,16 @@ impl<B: Body> Body for InstrumentedResponseBody<B> {
 	type Error = B::Error;
 
 	fn poll_frame(
-		mut self: Pin<&mut Self>,
+		self: Pin<&mut Self>,
 		cx: &mut Context<'_>,
 	) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
-		let this = self.as_mut().project();
+		let this = self.project();
 		let buff = ready!(this.body.poll_frame(cx));
 
 		if let Some(Ok(frame)) = &buff
 			&& let Some(data) = frame.data_ref()
 		{
-			this.inst.res_body_size_counter += data.remaining() as u64;
+			this.inst.res_body_size += data.remaining() as u64;
 		}
 
 		Poll::Ready(buff)

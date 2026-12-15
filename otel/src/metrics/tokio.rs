@@ -28,13 +28,15 @@ impl TokioMetricsService {
 			.with_description(
 				"Number of worker threads used by the tokio runtime",
 			)
-			.with_unit(TOKIO_TASK_UNIT)
+			.with_unit(TOKIO_THREAD_UNIT)
 			.build();
 
 		#[allow(clippy::cast_possible_wrap)]
 		let workers = metrics.num_workers() as i64;
 		worker_meter.add(workers, &[]);
 
+		let blocking_active = [KeyValue::new(TOKIO_BLOCKING_STATE, "active")];
+		let blocking_idle = [KeyValue::new(TOKIO_BLOCKING_STATE, "idle")];
 		let thread_handle = handle.clone();
 		meter
 			.i64_observable_up_down_counter(TOKIO_BLOCKING_COUNT)
@@ -52,17 +54,13 @@ impl TokioMetricsService {
 
 				let active_blocking = blocking - idle_blocking;
 
-				observer.observe(
-					active_blocking,
-					&[KeyValue::new(TOKIO_BLOCKING_STATE, "active")],
-				);
-				observer.observe(
-					idle_blocking,
-					&[KeyValue::new(TOKIO_BLOCKING_STATE, "idle")],
-				);
+				observer.observe(active_blocking, &blocking_active);
+				observer.observe(idle_blocking, &blocking_idle);
 			})
 			.build();
 
+		let task_alive = [KeyValue::new(TOKIO_TASK_STATE, "alive")];
+		let task_pending = [KeyValue::new(TOKIO_TASK_STATE, "pending")];
 		let task_handle = handle.clone();
 		meter
 			.i64_observable_up_down_counter(TOKIO_TASK_COUNT)
@@ -76,17 +74,12 @@ impl TokioMetricsService {
 				#[allow(clippy::cast_possible_wrap)]
 				let pending = metrics.global_queue_depth() as i64;
 
-				observer.observe(
-					alive,
-					&[KeyValue::new(TOKIO_TASK_STATE, "alive")],
-				);
-				observer.observe(
-					pending,
-					&[KeyValue::new(TOKIO_TASK_STATE, "pending")],
-				);
+				observer.observe(alive, &task_alive);
+				observer.observe(pending, &task_pending);
 			})
 			.build();
 
+		let btask_pending = [KeyValue::new(TOKIO_TASK_STATE, "pending")];
 		let btask_handle = handle.clone();
 		meter
 			.i64_observable_up_down_counter(TOKIO_BLOCKING_TASK_COUNT)
@@ -100,10 +93,7 @@ impl TokioMetricsService {
 				#[allow(clippy::cast_possible_wrap)]
 				let btasks = metrics.blocking_queue_depth() as i64;
 
-				observer.observe(
-					btasks,
-					&[KeyValue::new(TOKIO_TASK_STATE, "pending")],
-				);
+				observer.observe(btasks, &btask_pending);
 			})
 			.build();
 	}

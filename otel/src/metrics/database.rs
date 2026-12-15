@@ -1,5 +1,7 @@
+use std::sync::Arc;
+
 use deadpool_diesel::postgres::Pool;
-use opentelemetry::{KeyValue, global};
+use opentelemetry::{KeyValue, StringValue, Value, global};
 use opentelemetry_semantic_conventions::attribute::{
 	DB_CLIENT_CONNECTION_POOL_NAME,
 	DB_CLIENT_CONNECTION_STATE,
@@ -12,12 +14,17 @@ use opentelemetry_semantic_conventions::metric::{
 
 pub struct DatabaseMetricsService {
 	pool:      Pool,
-	pool_name: String,
+	pool_name: Value,
 }
 
 impl DatabaseMetricsService {
 	#[must_use]
 	pub fn new(pool: Pool, pool_name: String) -> Self {
+		// Shared by every label set below, so cloning it is just a refcount
+		// bump
+		let pool_name =
+			Value::String(StringValue::from(Arc::<str>::from(pool_name)));
+
 		let meter = global::meter("blokmap.core.metrics.database");
 
 		let conn_max_meter = meter
@@ -42,24 +49,18 @@ impl DatabaseMetricsService {
 	pub fn start(self) {
 		let meter = global::meter("blokmap.core.metrics.database");
 
-		let idle_conn_attrs = vec![
-			KeyValue::new(
-				DB_CLIENT_CONNECTION_POOL_NAME,
-				self.pool_name.clone(),
-			),
+		let pool_name =
+			KeyValue::new(DB_CLIENT_CONNECTION_POOL_NAME, self.pool_name);
+
+		let idle_conn_attrs = [
+			pool_name.clone(),
 			KeyValue::new(DB_CLIENT_CONNECTION_STATE, "idle"),
 		];
-		let used_conn_attrs = vec![
-			KeyValue::new(
-				DB_CLIENT_CONNECTION_POOL_NAME,
-				self.pool_name.clone(),
-			),
+		let used_conn_attrs = [
+			pool_name.clone(),
 			KeyValue::new(DB_CLIENT_CONNECTION_STATE, "used"),
 		];
-		let pool_attrs = vec![KeyValue::new(
-			DB_CLIENT_CONNECTION_POOL_NAME,
-			self.pool_name.clone(),
-		)];
+		let pool_attrs = [pool_name];
 
 		let conn_count_pool = self.pool.clone();
 		meter

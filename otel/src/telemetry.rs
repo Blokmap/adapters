@@ -19,17 +19,31 @@ use opentelemetry_sdk::metrics::{
 	SdkMeterProvider,
 	Temporality,
 };
+use opentelemetry_sdk::propagation::TraceContextPropagator;
 use opentelemetry_sdk::trace::SdkTracerProvider;
 use opentelemetry_semantic_conventions::SCHEMA_URL;
 use opentelemetry_semantic_conventions::attribute::SERVICE_NAMESPACE;
 use opentelemetry_semantic_conventions::resource::DEPLOYMENT_ENVIRONMENT_NAME;
-use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{EnvFilter, Layer};
+
+/// Output format of the local (stdout) log layer
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LogFormat {
+	/// Multi-line, human readable output. Slowest, intended for development
+	#[default]
+	Pretty,
+	/// Single-line, human readable output
+	Compact,
+	/// Newline-delimited JSON
+	Json,
+}
 
 #[derive(Clone, Debug)]
 pub struct TelemetryConfig {
 	pub log_filter:        EnvFilter,
+	pub log_format:        LogFormat,
 	pub service_name:      String,
 	pub service_namespace: String,
 	pub environment:       String,
@@ -50,12 +64,20 @@ impl TelemetryConfig {
 	) -> Self {
 		Self {
 			log_filter,
+			log_format: LogFormat::default(),
 			service_name,
 			service_namespace,
 			environment,
 			otlp_url,
 			auth_token,
 		}
+	}
+
+	/// Set the output format of the local (stdout) log layer
+	#[must_use]
+	pub fn with_log_format(mut self, log_format: LogFormat) -> Self {
+		self.log_format = log_format;
+		self
 	}
 }
 
@@ -74,9 +96,13 @@ impl InstrumentationProvider {
 	#[must_use]
 	pub fn init(config: &TelemetryConfig) -> InstrumentationProvider {
 		let fmt_layer = tracing_subscriber::fmt::layer()
-			.pretty()
 			.with_thread_names(true)
 			.with_target(true);
+		let fmt_layer = match config.log_format {
+			LogFormat::Pretty => fmt_layer.pretty().boxed(),
+			LogFormat::Compact => fmt_layer.compact().boxed(),
+			LogFormat::Json => fmt_layer.json().boxed(),
+		};
 
 		let mut otel_meta = MetadataMap::with_capacity(3);
 		otel_meta.insert("authorization", config.auth_token.parse().unwrap());
@@ -144,6 +170,9 @@ impl InstrumentationProvider {
 			.with_resource(resource.clone())
 			.build();
 
+		// Required for W3C `traceparent` injection/extraction through the
+		// global propagator (e.g. when propagating context to other services)
+		global::set_text_map_propagator(TraceContextPropagator::new());
 		global::set_tracer_provider(tracer_provider.clone());
 		global::set_meter_provider(meter_provider.clone());
 

@@ -1,5 +1,5 @@
 use opentelemetry::global;
-use opentelemetry::metrics::{Histogram, UpDownCounter};
+use opentelemetry::metrics::{Histogram, Meter, UpDownCounter};
 use opentelemetry_semantic_conventions::metric::{
 	HTTP_SERVER_ACTIVE_REQUESTS,
 	HTTP_SERVER_REQUEST_BODY_SIZE,
@@ -16,7 +16,7 @@ const REQ_SIZE_BUCKETS: [f64; 5] =
 const RES_SIZE_BUCKETS: [f64; 5] =
 	[500.0, 1_000.0, 10_000.0, 500_000.0, 3_000_000.0];
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct AxumMetrics {
 	pub active_requests:  UpDownCounter<i64>,
 	pub request_duration: Histogram<f64>,
@@ -31,8 +31,12 @@ impl Default for AxumMetrics {
 impl AxumMetrics {
 	#[must_use]
 	pub fn new(namespace: &'static str) -> Self {
-		let meter = global::meter(namespace);
+		Self::from_meter(&global::meter(namespace))
+	}
 
+	/// Create the HTTP server instruments on the given meter
+	#[must_use]
+	pub fn from_meter(meter: &Meter) -> Self {
 		let active_requests: UpDownCounter<i64> = meter
 			.i64_up_down_counter(HTTP_SERVER_ACTIVE_REQUESTS)
 			.with_description("Number of active HTTP requests")

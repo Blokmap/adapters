@@ -3,6 +3,9 @@
 //!
 //! See <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/> &
 //! <https://opentelemetry.io/docs/specs/semconv/http/http-spans/#http-server-definitions>
+//!
+//! Incoming W3C `traceparent` headers are handled according to the
+//! configured [`TraceParentPolicy`].
 
 use std::pin::Pin;
 use std::sync::Arc;
@@ -13,32 +16,76 @@ use std::time::Instant;
 use axum::extract::Request;
 use axum::http::Response;
 use http_body::Body;
-use opentelemetry_semantic_conventions::trace::EXCEPTION_MESSAGE;
+use opentelemetry_semantic_conventions::trace::{
+	ERROR_TYPE,
+	EXCEPTION_MESSAGE,
+	HTTP_RESPONSE_STATUS_CODE,
+};
 use pin_project::pin_project;
 use tower::{Layer, Service};
 use tracing::{Level, Span};
 
 mod attributes;
 mod instrumentation;
+mod propagation;
 mod request;
 mod response;
 
-use attributes::OtelHttpAttributes;
+#[cfg(test)]
+mod tests;
+
+use attributes::{HttpMetricAttributes, OTHER_ERROR};
 use instrumentation::PreResponseInstrumentation;
+pub use propagation::TraceParentPolicy;
 use request::InstrumentedRequestBody;
 use response::InstrumentedResponseBody;
 
 use crate::metrics::AxumMetrics;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct OtelTraceLayer {
-	axum_metrics: AxumMetrics,
+	axum_metrics:         Arc<AxumMetrics>,
+	traceparent_policy:   TraceParentPolicy,
+	response_traceparent: bool,
 }
 
 impl OtelTraceLayer {
 	#[must_use]
 	pub fn new(axum_metrics_namespace: &'static str) -> Self {
-		Self { axum_metrics: AxumMetrics::new(axum_metrics_namespace) }
+		Self::with_metrics(AxumMetrics::new(axum_metrics_namespace))
+	}
+
+	/// Create a layer recording into existing [`AxumMetrics`] instruments
+	#[must_use]
+	pub fn with_metrics(axum_metrics: AxumMetrics) -> Self {
+		Self {
+			axum_metrics:         Arc::new(axum_metrics),
+			traceparent_policy:   TraceParentPolicy::default(),
+			response_traceparent: false,
+		}
+	}
+
+	/// Set how incoming W3C `traceparent` headers are handled
+	///
+	/// Defaults to [`TraceParentPolicy::Link`]
+	#[must_use]
+	pub fn with_traceparent_policy(
+		mut self,
+		policy: TraceParentPolicy,
+	) -> Self {
+		self.traceparent_policy = policy;
+		self
+	}
+
+	/// Add a W3C `traceparent` header identifying the HTTP server span to
+	/// every response
+	///
+	/// Browsers can only read this header if it is listed in the CORS
+	/// `Access-Control-Expose-Headers`. Defaults to `false`
+	#[must_use]
+	pub fn with_response_trace_header(mut self, enabled: bool) -> Self {
+		self.response_traceparent = enabled;
+		self
 	}
 }
 
@@ -46,14 +93,21 @@ impl<S> Layer<S> for OtelTraceLayer {
 	type Service = OtelTraceService<S>;
 
 	fn layer(&self, inner: S) -> Self::Service {
-		OtelTraceService { inner, metrics: self.axum_metrics.clone() }
+		OtelTraceService {
+			inner,
+			metrics: Arc::clone(&self.axum_metrics),
+			traceparent_policy: self.traceparent_policy,
+			response_traceparent: self.response_traceparent,
+		}
 	}
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct OtelTraceService<S> {
-	inner:   S,
-	metrics: AxumMetrics,
+	inner:                S,
+	metrics:              Arc<AxumMetrics>,
+	traceparent_policy:   TraceParentPolicy,
+	response_traceparent: bool,
 }
 
 impl<S, ReqBody, ResBody> Service<Request<ReqBody>> for OtelTraceService<S>
@@ -61,10 +115,7 @@ where
 	S: Service<
 			Request<InstrumentedRequestBody<ReqBody>>,
 			Response = Response<ResBody>,
-		> + Clone
-		+ Send
-		+ 'static,
-	S::Future: Send + 'static,
+		>,
 	S::Error: std::fmt::Display + 'static,
 	ReqBody: Body,
 	ResBody: Body,
@@ -83,48 +134,49 @@ where
 	fn call(&mut self, req: Request<ReqBody>) -> Self::Future {
 		let req_start = Instant::now();
 
-		let attributes = OtelHttpAttributes::from(&req);
-		let span = Span::from(&attributes);
+		let attributes = HttpMetricAttributes::from(&req);
+		let span = attributes.build_span(&req);
+
+		// Must happen before the span is first entered
+		propagation::apply_remote_context(
+			&span,
+			req.headers(),
+			self.traceparent_policy,
+		);
 
 		let req_body_size_counter = Arc::new(AtomicU64::new(0));
 		let req = req.map(|b| {
 			InstrumentedRequestBody::new(b, Arc::clone(&req_body_size_counter))
 		});
 
-		let active_reqs_labels = attributes.to_active_reqs_labels();
-		self.metrics.active_requests.add(1, &active_reqs_labels);
+		let instrumentation = PreResponseInstrumentation::new(
+			Arc::clone(&self.metrics),
+			attributes,
+			req_start,
+			req_body_size_counter,
+		);
 
-		let inner_res_future = {
+		let inner = {
 			let _guard = span.enter();
 			self.inner.call(req)
 		};
 
-		let instrumentation = PreResponseInstrumentation::new(
-			span.clone(),
-			attributes,
-			req_start,
-			req_body_size_counter,
-			self.metrics.request_duration.clone(),
-			self.metrics.active_requests.clone(),
-			self.metrics.request_size.clone(),
-			self.metrics.response_size.clone(),
-		);
-
 		ResponseFuture {
-			inner: inner_res_future,
+			inner,
 			span,
 			inst: Some(instrumentation),
+			response_traceparent: self.response_traceparent,
 		}
 	}
 }
 
 #[pin_project]
-#[repr(C)]
 pub struct ResponseFuture<F> {
 	#[pin]
-	inner: F,
-	span:  Span,
-	inst:  Option<PreResponseInstrumentation>,
+	inner:                F,
+	span:                 Span,
+	inst:                 Option<PreResponseInstrumentation>,
+	response_traceparent: bool,
 }
 
 impl<F, E, ResBody> Future for ResponseFuture<F>
@@ -135,47 +187,58 @@ where
 {
 	type Output = Result<Response<InstrumentedResponseBody<ResBody>>, E>;
 
-	fn poll(
-		mut self: Pin<&mut Self>,
-		cx: &mut Context<'_>,
-	) -> Poll<Self::Output> {
-		let this = self.as_mut().project();
-		let guard = this.span.enter();
-		let res_result = ready!(this.inner.poll(cx));
+	fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+		let this = self.project();
 
-		let res = match res_result {
+		let res_result = {
+			let _guard = this.span.enter();
+			ready!(this.inner.poll(cx))
+		};
+
+		let inst =
+			this.inst.take().expect("ResponseFuture polled after completion");
+
+		let mut res = match res_result {
 			Ok(res) => res,
 			Err(err) => {
-				// The error.type field should be recorded here with
-				// `this.span.record(ERROR_TYPE, err)`. However, OTEL specifies
-				// that error.type should have low cardinality, which cannot be
-				// enforced without restricting the error to a known type,
-				// which in turn would break most of the router
-
-				let inst = this.inst.take().unwrap();
-				let active_reqs_labels =
-					inst.attributes.to_active_reqs_labels();
-				inst.active_requests_ud.add(-1, &active_reqs_labels);
+				// The error is not restricted to a known type, so its type
+				// cannot be recorded with low cardinality as required for
+				// `error.type`
+				this.span.record(ERROR_TYPE, OTHER_ERROR);
+				this.span.record("otel.status_code", "error");
 
 				// See <https://opentelemetry.io/docs/specs/semconv/http/http-exceptions/#http-server-request-exception>
-				event!(
-					name: "http.server.request.exception",
-					Level::ERROR,
-					{EXCEPTION_MESSAGE} = %err,
-				);
+				this.span.in_scope(|| {
+					event!(
+						name: "http.server.request.exception",
+						Level::ERROR,
+						{EXCEPTION_MESSAGE} = %err,
+					);
+				});
+
+				inst.fail();
 				return Poll::Ready(Err(err));
 			},
 		};
 
-		let inst = this.inst.take().unwrap();
-		let completed_inst = inst.complete(&res);
+		let status = res.status();
+		this.span.record(HTTP_RESPONSE_STATUS_CODE, status.as_u16());
+		if status.is_server_error() {
+			this.span.record(ERROR_TYPE, status.as_str());
+			this.span.record("otel.status_code", "error");
+		}
 
-		let new_span = completed_inst.span.clone();
-		drop(guard);
-		let _guard = new_span.enter();
+		if *this.response_traceparent {
+			propagation::inject_span_context(this.span, res.headers_mut());
+		}
 
-		let res = res.map(|b| InstrumentedResponseBody::new(b, completed_inst));
+		// Move the span into the body instrumentation so it stays alive until
+		// the response body is done
+		let span = std::mem::replace(this.span, Span::none());
+		let completed_inst = inst.complete(status, span);
 
-		Poll::Ready(Ok(res))
+		Poll::Ready(Ok(
+			res.map(|b| InstrumentedResponseBody::new(b, completed_inst))
+		))
 	}
 }

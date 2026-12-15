@@ -1,15 +1,15 @@
-use std::borrow::Cow;
-use std::marker::PhantomData;
-use std::str::FromStr;
+use std::fmt::{self, Display, Formatter};
+use std::sync::Arc;
 
 use axum::extract::MatchedPath;
-use axum::http::{Request, Response, Uri};
-use http_body::Body;
-use opentelemetry::KeyValue;
+use axum::http::header::{HOST, USER_AGENT};
+use axum::http::{HeaderMap, Request, StatusCode, Version};
+use opentelemetry::{KeyValue, StringValue, Value};
 use opentelemetry_semantic_conventions::trace::{
 	CLIENT_ADDRESS,
 	ERROR_TYPE,
 	HTTP_REQUEST_METHOD,
+	HTTP_REQUEST_METHOD_ORIGINAL,
 	HTTP_RESPONSE_STATUS_CODE,
 	HTTP_ROUTE,
 	NETWORK_PROTOCOL_NAME,
@@ -21,360 +21,250 @@ use opentelemetry_semantic_conventions::trace::{
 	URL_SCHEME,
 	USER_AGENT_ORIGINAL,
 };
-use reqwest::Version;
-use reqwest::header::{HOST, USER_AGENT};
 use tracing::field::Empty;
 use tracing::{Level, Span};
 
-pub trait HttpServerSpanState {}
+/// Value of `http.request.method` for methods not known to semconv
+const OTHER_METHOD: &str = "_OTHER";
 
-#[derive(Debug, Clone, Copy)]
-pub struct PreResponse;
-#[derive(Debug, Clone, Copy)]
-pub struct PostResponse;
+/// Value of `error.type` when the inner service failed without producing a
+/// response
+pub const OTHER_ERROR: &str = "_OTHER";
 
-impl HttpServerSpanState for PreResponse {}
-impl HttpServerSpanState for PostResponse {}
-
+/// The low cardinality attributes of an HTTP server request that are used as
+/// metric labels
+///
+/// High cardinality attributes (path, query, client, user agent, ...) are only
+/// recorded on the span and are never stored here.
+///
+/// `server.address` and `server.port` are Opt-In for the HTTP server metrics
+/// and are taken from client controlled headers, so they are deliberately not
+/// used as metric labels
 #[derive(Debug, Clone)]
-pub struct OtelHttpAttributes<S: HttpServerSpanState> {
-	http_request_method: String,
-	url_path:            String,
-	url_scheme:          Cow<'static, str>,
-	http_version:        String,
-
-	error_type:                Option<String>,
-	http_response_status_code: Option<u16>,
-
-	http_route:          Cow<'static, str>,
-	server_port:         Option<u16>,
-	url_query:           Option<String>,
-	client_address:      Option<String>,
-	server_address:      Option<String>,
-	user_agent_original: Option<String>,
-
-	_state: PhantomData<S>,
+pub struct HttpMetricAttributes {
+	http_request_method: &'static str,
+	url_scheme:          &'static str,
+	http_route:          Option<Arc<str>>,
 }
 
-impl<B: Body> From<&Request<B>> for OtelHttpAttributes<PreResponse> {
+impl<B> From<&Request<B>> for HttpMetricAttributes {
 	fn from(request: &Request<B>) -> Self {
-		let req_uri = request.uri();
-		let host_header_uri = request
-			.headers()
-			.get(HOST)
-			.and_then(|v| v.to_str().ok())
-			.and_then(|h| Uri::from_str(h).ok());
-
-		// Required attributes
 		let http_route = request
 			.extensions()
 			.get::<MatchedPath>()
-			.map_or(Cow::from("/"), |p| Cow::Owned(p.as_str().to_owned()));
-		let http_request_method = request.method().to_owned().to_string();
-		let url_path = req_uri.path().to_owned();
-		let url_scheme = request
-			.headers()
-			.get("x-forwarded-proto")
-			.and_then(|v| v.to_str().ok())
-			.or(req_uri.scheme_str())
-			.or(host_header_uri.as_ref().and_then(|u| u.scheme_str()))
-			.map_or(Cow::from("http"), |s| Cow::Owned(s.to_owned()));
-
-		// Optional attributes
-		let server_port = req_uri
-			.port()
-			.map(|p| p.as_u16())
-			.or(host_header_uri.as_ref().and_then(Uri::port_u16));
-
-		let url_query = req_uri.query().map(ToString::to_string);
-
-		let first_forwarded_for = request
-			.headers()
-			.get("x-forwarded-for")
-			.and_then(|v| v.to_str().ok())
-			.and_then(|s| s.split(',').next());
-		let real_ip =
-			request.headers().get("x-real-ip").and_then(|v| v.to_str().ok());
-		let client_address =
-			first_forwarded_for.or(real_ip).map(ToOwned::to_owned);
-
-		let server_address =
-			req_uri.host().map(ToString::to_string).or(host_header_uri
-				.as_ref()
-				.and_then(|u| u.host())
-				.map(ToString::to_string));
-
-		let user_agent_original = request
-			.headers()
-			.get(USER_AGENT)
-			.and_then(|v| v.to_str().ok())
-			.map(ToOwned::to_owned);
-
-		let http_version = match request.version() {
-			Version::HTTP_09 => String::from("0.9"),
-			Version::HTTP_10 => String::from("1.0"),
-			Version::HTTP_11 => String::from("1.1"),
-			Version::HTTP_2 => String::from("2.0"),
-			Version::HTTP_3 => String::from("3.0"),
-			_ => String::new(),
-		};
+			.map(|p| Arc::from(p.as_str()));
 
 		Self {
-			http_request_method,
-			url_path,
-			url_scheme,
-
-			error_type: None,
-			http_response_status_code: None,
-
+			http_request_method: known_method(request.method().as_str()),
+			url_scheme: url_scheme(request),
 			http_route,
-			server_port,
-			url_query,
-			client_address,
-			server_address,
-			user_agent_original,
-			http_version,
-
-			_state: PhantomData,
 		}
 	}
 }
 
-impl From<&OtelHttpAttributes<PreResponse>> for Span {
-	fn from(attrs: &OtelHttpAttributes<PreResponse>) -> Self {
-		let otel_name =
-			format!("{} {}", attrs.http_request_method, attrs.http_route);
+impl HttpMetricAttributes {
+	/// See <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#metric-httpserveractive_requests>
+	#[must_use]
+	pub fn active_request_labels(&self) -> [KeyValue; 2] {
+		[
+			KeyValue::new(HTTP_REQUEST_METHOD, self.http_request_method),
+			KeyValue::new(URL_SCHEME, self.url_scheme),
+		]
+	}
 
-		let span = tracing::span!(
+	/// Labels shared by `http.server.request.duration`,
+	/// `http.server.request.body.size` and `http.server.response.body.size`
+	///
+	/// See <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#metric-httpserverrequestduration>
+	#[must_use]
+	pub fn response_labels(
+		&self,
+		status: Option<StatusCode>,
+		error_type: Option<StringValue>,
+	) -> Vec<KeyValue> {
+		let mut kv = Vec::with_capacity(5);
+
+		kv.extend(self.active_request_labels());
+
+		if let Some(route) = &self.http_route {
+			kv.push(KeyValue::new(
+				HTTP_ROUTE,
+				Value::String(StringValue::from(Arc::clone(route))),
+			));
+		}
+		if let Some(status) = status {
+			kv.push(KeyValue::new(
+				HTTP_RESPONSE_STATUS_CODE,
+				i64::from(status.as_u16()),
+			));
+		}
+		if let Some(error_type) = error_type {
+			kv.push(KeyValue::new(ERROR_TYPE, Value::String(error_type)));
+		}
+
+		kv
+	}
+
+	/// Build the HTTP server span for `request`
+	///
+	/// All span attributes are recorded on creation, borrowing from the
+	/// request where possible
+	pub fn build_span<B>(&self, request: &Request<B>) -> Span {
+		let uri = request.uri();
+		let headers = request.headers();
+
+		let route = self.http_route.as_deref();
+
+		let host_header = header_str(headers, &HOST).map(split_host_port);
+		let server_address = uri.host().or(host_header.map(|(host, _)| host));
+		let server_port = uri.port_u16().or(host_header.and_then(|(_, p)| p));
+
+		let client_address = header_str(headers, "x-forwarded-for")
+			.and_then(|s| s.split(',').next())
+			.or_else(|| header_str(headers, "x-real-ip"))
+			.map(str::trim);
+
+		let method_original = (self.http_request_method == OTHER_METHOD)
+			.then(|| request.method().as_str());
+
+		tracing::span!(
 			target: "blokmap::http",
 			Level::INFO,
 			"http.request",
-			otel.name = %otel_name,
+			otel.name = %SpanName(self.http_request_method, route),
 			otel.kind = "server",
-			{HTTP_REQUEST_METHOD} = %attrs.http_request_method,
-			{HTTP_ROUTE} = %attrs.http_route,
+			otel.status_code = Empty,
+			{HTTP_REQUEST_METHOD} = self.http_request_method,
+			{HTTP_REQUEST_METHOD_ORIGINAL} = method_original,
+			{HTTP_ROUTE} = route,
 			{HTTP_RESPONSE_STATUS_CODE} = Empty,
-			{URL_SCHEME} = %attrs.url_scheme,
-			{URL_PATH} = %attrs.url_path,
+			{URL_SCHEME} = self.url_scheme,
+			{URL_PATH} = uri.path(),
+			{URL_QUERY} = uri.query(),
 			{NETWORK_PROTOCOL_NAME} = "http",
-			{NETWORK_PROTOCOL_VERSION} = %attrs.http_version,
+			{NETWORK_PROTOCOL_VERSION} = http_version(request.version()),
 			{ERROR_TYPE} = Empty,
-			{SERVER_PORT} = Empty,
-			{URL_QUERY} = Empty,
-			{CLIENT_ADDRESS} = Empty,
-			{SERVER_ADDRESS} = Empty,
-			{USER_AGENT_ORIGINAL} = Empty,
+			{SERVER_ADDRESS} = server_address,
+			{SERVER_PORT} = server_port,
+			{CLIENT_ADDRESS} = client_address,
+			{USER_AGENT_ORIGINAL} = header_str(headers, &USER_AGENT),
+		)
+	}
+}
+
+/// `{method} {route}`, or just `{method}` if there is no matched route
+///
+/// Formatted lazily by the subscriber, so no string is built for disabled
+/// spans
+///
+/// See <https://opentelemetry.io/docs/specs/semconv/http/http-spans/#name>
+struct SpanName<'a>(&'static str, Option<&'a str>);
+
+impl Display for SpanName<'_> {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		match self.1 {
+			Some(route) => write!(f, "{} {route}", self.0),
+			None => f.write_str(self.0),
+		}
+	}
+}
+
+/// Map a request method onto the set of methods known to semconv, returning
+/// `_OTHER` for anything else
+///
+/// See <https://opentelemetry.io/docs/specs/semconv/registry/attributes/http/#http-request-method>
+fn known_method(method: &str) -> &'static str {
+	match method {
+		"CONNECT" => "CONNECT",
+		"DELETE" => "DELETE",
+		"GET" => "GET",
+		"HEAD" => "HEAD",
+		"OPTIONS" => "OPTIONS",
+		"PATCH" => "PATCH",
+		"POST" => "POST",
+		"PUT" => "PUT",
+		"TRACE" => "TRACE",
+		_ => OTHER_METHOD,
+	}
+}
+
+/// Determine the request scheme, normalised to `http` or `https` to keep the
+/// metric label cardinality bounded
+fn url_scheme<B>(request: &Request<B>) -> &'static str {
+	let scheme = header_str(request.headers(), "x-forwarded-proto")
+		.or(request.uri().scheme_str());
+
+	match scheme {
+		Some(s) if s.eq_ignore_ascii_case("https") => "https",
+		_ => "http",
+	}
+}
+
+fn http_version(version: Version) -> Option<&'static str> {
+	match version {
+		Version::HTTP_09 => Some("0.9"),
+		Version::HTTP_10 => Some("1.0"),
+		Version::HTTP_11 => Some("1.1"),
+		Version::HTTP_2 => Some("2"),
+		Version::HTTP_3 => Some("3"),
+		_ => None,
+	}
+}
+
+fn header_str<K>(headers: &HeaderMap, key: K) -> Option<&str>
+where
+	K: axum::http::header::AsHeaderName,
+{
+	headers.get(key).and_then(|v| v.to_str().ok())
+}
+
+/// Split a `Host` header value into its host and (optional) port without
+/// allocating
+///
+/// IPv6 hosts are returned without their surrounding brackets
+fn split_host_port(authority: &str) -> (&str, Option<u16>) {
+	if let Some(rest) = authority.strip_prefix('[') {
+		return match rest.split_once(']') {
+			Some((host, after)) => {
+				(host, after.strip_prefix(':').and_then(|p| p.parse().ok()))
+			},
+			None => (authority, None),
+		};
+	}
+
+	match authority.rsplit_once(':') {
+		Some((host, port)) => {
+			match port.parse() {
+				Ok(port) => (host, Some(port)),
+				Err(_) => (authority, None),
+			}
+		},
+		None => (authority, None),
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn splits_host_and_port() {
+		assert_eq!(split_host_port("example.com"), ("example.com", None));
+		assert_eq!(
+			split_host_port("example.com:8080"),
+			("example.com", Some(8080))
 		);
-
-		if let Some(server_port) = attrs.server_port {
-			span.record(SERVER_PORT, server_port);
-		}
-		if let Some(url_query) = &attrs.url_query {
-			span.record(URL_QUERY, url_query);
-		}
-		if let Some(client_address) = &attrs.client_address {
-			span.record(CLIENT_ADDRESS, client_address);
-		}
-		if let Some(server_address) = &attrs.server_address {
-			span.record(SERVER_ADDRESS, server_address);
-		}
-		if let Some(user_agent_original) = &attrs.user_agent_original {
-			span.record(USER_AGENT_ORIGINAL, user_agent_original);
-		}
-
-		span
-	}
-}
-
-impl<S: HttpServerSpanState> OtelHttpAttributes<S> {
-	/// See <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#metric-httpserveractive_requests>
-	#[inline]
-	#[must_use]
-	pub fn to_active_reqs_labels(&self) -> Vec<KeyValue> {
-		let mut kv = Vec::with_capacity(4);
-
-		kv.extend([
-			KeyValue::new(
-				HTTP_REQUEST_METHOD,
-				self.http_request_method.clone(),
-			),
-			KeyValue::new(URL_SCHEME, self.url_scheme.clone()),
-		]);
-
-		if let Some(server_address) = &self.server_address {
-			kv.push(KeyValue::new(SERVER_ADDRESS, server_address.to_owned()));
-		}
-		if let Some(server_port) = self.server_port {
-			kv.push(KeyValue::new(
-				SERVER_PORT,
-				i64::from(server_port.cast_signed()),
-			));
-		}
-
-		kv
-	}
-}
-
-impl OtelHttpAttributes<PreResponse> {
-	pub fn complete<B: Body>(
-		self,
-		response: &Response<B>,
-	) -> OtelHttpAttributes<PostResponse> {
-		let error_type = response
-			.status()
-			.canonical_reason()
-			.unwrap_or(response.status().as_str())
-			.to_owned();
-		let http_response_status_code = response.status().as_u16();
-
-		OtelHttpAttributes {
-			http_request_method: self.http_request_method,
-			url_path:            self.url_path,
-			url_scheme:          self.url_scheme,
-
-			error_type:                Some(error_type),
-			http_response_status_code: Some(http_response_status_code),
-
-			http_route:          self.http_route,
-			server_port:         self.server_port,
-			url_query:           self.url_query,
-			client_address:      self.client_address,
-			server_address:      self.server_address,
-			user_agent_original: self.user_agent_original,
-			http_version:        self.http_version,
-
-			_state: PhantomData,
-		}
-	}
-}
-
-impl OtelHttpAttributes<PostResponse> {
-	/// See <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#metric-httpserverrequestduration>
-	#[inline]
-	#[must_use]
-	pub fn to_req_duration_labels(&self) -> Vec<KeyValue> {
-		let mut kv = Vec::with_capacity(7);
-
-		kv.extend([
-			KeyValue::new(
-				HTTP_REQUEST_METHOD,
-				self.http_request_method.clone(),
-			),
-			KeyValue::new(URL_SCHEME, self.url_scheme.clone()),
-			KeyValue::new(HTTP_ROUTE, self.http_route.clone()),
-		]);
-
-		if let Some(error_type) = &self.error_type {
-			kv.push(KeyValue::new(ERROR_TYPE, error_type.to_owned()));
-		}
-		if let Some(http_response_status_code) = self.http_response_status_code
-		{
-			kv.push(KeyValue::new(
-				HTTP_RESPONSE_STATUS_CODE,
-				i64::from(http_response_status_code.cast_signed()),
-			));
-		}
-		if let Some(server_address) = &self.server_address {
-			kv.push(KeyValue::new(SERVER_ADDRESS, server_address.to_owned()));
-		}
-		if let Some(server_port) = self.server_port {
-			kv.push(KeyValue::new(
-				SERVER_PORT,
-				i64::from(server_port.cast_signed()),
-			));
-		}
-
-		kv
+		assert_eq!(split_host_port("[::1]:443"), ("::1", Some(443)));
+		assert_eq!(split_host_port("[::1]"), ("::1", None));
+		assert_eq!(
+			split_host_port("example.com:abc"),
+			("example.com:abc", None)
+		);
 	}
 
-	/// See <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#metric-httpserverrequestbodysize>
-	#[inline]
-	#[must_use]
-	pub fn to_req_body_size_labels(&self) -> Vec<KeyValue> {
-		let mut kv = Vec::with_capacity(7);
-
-		kv.extend([
-			KeyValue::new(
-				HTTP_REQUEST_METHOD,
-				self.http_request_method.clone(),
-			),
-			KeyValue::new(URL_SCHEME, self.url_scheme.clone()),
-			KeyValue::new(HTTP_ROUTE, self.http_route.clone()),
-		]);
-
-		if let Some(error_type) = &self.error_type {
-			kv.push(KeyValue::new(ERROR_TYPE, error_type.to_owned()));
-		}
-		if let Some(http_response_status_code) = self.http_response_status_code
-		{
-			kv.push(KeyValue::new(
-				HTTP_RESPONSE_STATUS_CODE,
-				i64::from(http_response_status_code.cast_signed()),
-			));
-		}
-		if let Some(server_address) = &self.server_address {
-			kv.push(KeyValue::new(SERVER_ADDRESS, server_address.to_owned()));
-		}
-		if let Some(server_port) = self.server_port {
-			kv.push(KeyValue::new(
-				SERVER_PORT,
-				i64::from(server_port.cast_signed()),
-			));
-		}
-
-		kv
-	}
-
-	/// See <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#metric-httpserverrequestbodysize>
-	#[inline]
-	#[must_use]
-	pub fn to_res_body_size_labels(&self) -> Vec<KeyValue> {
-		let mut kv = Vec::with_capacity(7);
-
-		kv.extend([
-			KeyValue::new(
-				HTTP_REQUEST_METHOD,
-				self.http_request_method.clone(),
-			),
-			KeyValue::new(URL_SCHEME, self.url_scheme.clone()),
-			KeyValue::new(HTTP_ROUTE, self.http_route.clone()),
-		]);
-
-		if let Some(error_type) = &self.error_type {
-			kv.push(KeyValue::new(ERROR_TYPE, error_type.to_owned()));
-		}
-		if let Some(http_response_status_code) = self.http_response_status_code
-		{
-			kv.push(KeyValue::new(
-				HTTP_RESPONSE_STATUS_CODE,
-				i64::from(http_response_status_code.cast_signed()),
-			));
-		}
-		if let Some(server_address) = &self.server_address {
-			kv.push(KeyValue::new(SERVER_ADDRESS, server_address.to_owned()));
-		}
-		if let Some(server_port) = self.server_port {
-			kv.push(KeyValue::new(
-				SERVER_PORT,
-				i64::from(server_port.cast_signed()),
-			));
-		}
-
-		kv
-	}
-
-	pub fn complete_span(&self, span: Span) -> Span {
-		let new_span = span;
-
-		if let Some(error_type) = &self.error_type {
-			new_span.record(ERROR_TYPE, error_type);
-		}
-		if let Some(http_response_status_code) = self.http_response_status_code
-		{
-			new_span
-				.record(HTTP_RESPONSE_STATUS_CODE, http_response_status_code);
-		}
-
-		new_span
+	#[test]
+	fn maps_unknown_methods_to_other() {
+		assert_eq!(known_method("GET"), "GET");
+		assert_eq!(known_method("PROPFIND"), OTHER_METHOD);
 	}
 }
