@@ -130,7 +130,7 @@ impl InstrumentationProvider {
 			.with_endpoint(config.otlp_url.clone())
 			.with_protocol(Protocol::Grpc)
 			.with_metadata(otel_meta.clone())
-			.with_temporality(Temporality::Delta)
+			.with_temporality(Temporality::Cumulative)
 			.build()
 			.expect("failed to build OTLP metric exporter");
 
