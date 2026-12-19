@@ -35,7 +35,8 @@ use crate::{BlokmapAuthAdapter, Error, Result};
 /// upstream failures follow the HTTP classification documented on [`Error`].
 ///
 /// Fields remain public for authorization checks and serialization. Returning
-/// `Json(session)` produces `sub`, lowercase `principal`, and string `scopes`.
+/// `Json(session)` produces `sub`, lowercase `principal`, string `scopes`,
+/// `roles`, and `expires_at`.
 ///
 /// ```no_run
 /// use axum::Json;
@@ -47,13 +48,20 @@ use crate::{BlokmapAuthAdapter, Error, Result};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JwtSession {
 	/// The subject UUID, without its principal prefix.
-	pub sub:       Uuid,
+	pub sub:        Uuid,
 	/// Whether the subject identifies a service, device, or profile.
-	pub principal: AuthorizationPrincipal,
+	pub principal:  AuthorizationPrincipal,
 	/// Scopes granted by the JWT issuer, available for application checks.
-	pub scopes:    Vec<TokenScope>,
+	pub scopes:     Vec<TokenScope>,
 	/// Roles granted by the JWT issuer, available for application checks.
-	pub roles:     Vec<TokenRole>,
+	pub roles:      Vec<TokenRole>,
+	/// When the verified token expires, in Unix seconds (its `exp` claim).
+	///
+	/// A session is only checked when it is extracted, so anything that
+	/// outlives the request, such as a WebSocket, must stop trusting it after
+	/// this moment. Defaults to `0` when deserializing a session without it.
+	#[serde(default)]
+	pub expires_at: u64,
 }
 
 #[derive(Clone)]
@@ -97,7 +105,13 @@ impl TryFrom<JwtToken> for JwtSession {
 			return Err(Error::InvalidJwtSubject);
 		};
 
-		Ok(Self { sub, principal, scopes: token.scopes, roles: token.roles })
+		Ok(Self {
+			sub,
+			principal,
+			scopes: token.scopes,
+			roles: token.roles,
+			expires_at: token.exp,
+		})
 	}
 }
 

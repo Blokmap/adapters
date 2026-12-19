@@ -63,6 +63,7 @@ fn session_access_helpers_check_admin_scope_and_profile_identity() {
 			principal,
 			scopes: vec![TokenScope::ImagesUpload],
 			roles: vec![],
+			expires_at: 1_700_000_000,
 		};
 
 		assert!(!session.is_admin());
@@ -334,7 +335,13 @@ async fn extracts_only_verified_bearer_and_cookie_subjects() {
 		assert_eq!(session.sub, Uuid::parse_str(SUBJECT).unwrap());
 		assert_eq!(
 			serde_json::to_value(session).unwrap(),
-			json!({ "sub": SUBJECT, "principal": principal, "scopes": [], "roles": [] })
+			json!({
+				"sub": SUBJECT,
+				"principal": principal,
+				"scopes": [],
+				"roles": [],
+				"expires_at": claims.exp,
+			})
 		);
 
 		for (path, allowed) in [
