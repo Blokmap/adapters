@@ -90,7 +90,7 @@ impl AuthorizationRequirements {
 		permissions: InstitutionPermissions,
 	) -> Self {
 		Self::Permission {
-			scope:      PermissionScope::Location,
+			scope:      PermissionScope::Institution,
 			id:         institution_id,
 			permission: permissions.bits(),
 		}
