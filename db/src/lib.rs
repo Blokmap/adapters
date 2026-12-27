@@ -2,6 +2,7 @@
 extern crate tracing;
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::ops::Deref;
 use std::sync::Arc;
 use std::time::Instant;
@@ -12,7 +13,7 @@ use deadpool_diesel::Runtime;
 use deadpool_diesel::postgres::{BuildError, Manager, Pool};
 use diesel::{Connection, PgConnection};
 use error_type::RecordError;
-use opentelemetry::KeyValue;
+use opentelemetry::{KeyValue, global};
 use opentelemetry_semantic_conventions::attribute::{
 	DB_CLIENT_CONNECTION_POOL_NAME,
 	DB_NAMESPACE,

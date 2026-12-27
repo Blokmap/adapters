@@ -6,7 +6,9 @@ edition = "2024"
 [dependencies]
 blokmap-auth = { git = "https://github.com/blokmap/adapters.git", package = "blokmap-auth" }
 otel = { git = "https://github.com/blokmap/adapters.git", package = "otel" }
-error-type = { git = "https://github.com/blokmap/adapters.git", package = "error-type" }
+error-type = { git = "https://github.com/blokmap/adapters.git", package = "error-type", features = [
+	"deadpool-diesel",
+] }
 
 deadpool-diesel = { version = "0.7.0", features = ["postgres", "tracing"] }
 diesel = { version = "2.4.1", features = [
