@@ -1,0 +1,28 @@
+[package]
+name = "rabbitmq-worker"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+otel = { git = "https://github.com/blokmap/adapters.git", package = "otel" }
+error-type = { git = "https://github.com/blokmap/adapters.git", package = "error-type" }
+
+futures = { workspace = true }
+jiff = { workspace = true }
+lapin = { workspace = true }
+opentelemetry = { workspace = true }
+opentelemetry-semantic-conventions = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-opentelemetry = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+opentelemetry_sdk = { version = "0.33.0", features = ["testing", "metrics"] }
+reqwest = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber = "0.3.23"

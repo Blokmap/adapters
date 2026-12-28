@@ -1,11 +1,22 @@
 [workspace]
 resolver = "3"
-members = ["db", "cache", "auth", "otel", "error-type", "error-type-derive"]
+members = [
+	"db",
+	"cache",
+	"auth",
+	"otel",
+	"error-type",
+	"error-type-derive",
+	"rabbitmq-worker",
+]
 
 [workspace.dependencies]
 arc-swap = { version = "1.9.5" }
 axum = { version = "0.8.9", default-features = false, features = ["json"] }
-axum-extra = { version = "0.12.6", default-features = false, features = ["cookie", "typed-header"] }
+axum-extra = { version = "0.12.6", default-features = false, features = [
+	"cookie",
+	"typed-header",
+] }
 bitflags = "2.13.2"
 bytes = { version = "1.12.2" }
 deadpool-diesel = { version = "0.7.0", features = ["postgres", "tracing"] }
@@ -17,9 +28,17 @@ diesel = { version = "2.4.1", features = [
 ] }
 futures = "0.3.34"
 http-body = { version = "1.1.0" }
-jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto", "use_pem"] }
+jiff = { version = "1.1.1", features = ["serde", "tzdb-bundle-always"] }
+jsonwebtoken = { version = "12.0.0", default-features = false, features = [
+	"rust_crypto",
+	"use_pem",
+] }
+lapin = "4.13.0"
 moka = { version = "0.12.16", features = ["future"] }
-openidconnect = { version = "4.1.0", default-features = false, features = ["reqwest", "rustls-tls"] }
+openidconnect = { version = "4.1.0", default-features = false, features = [
+	"reqwest",
+	"rustls-tls",
+] }
 opentelemetry = "0.33.1"
 opentelemetry-appender-tracing = "0.33.1"
 opentelemetry-http = { version = "0.33.1", default-features = false }
@@ -29,10 +48,17 @@ opentelemetry-semantic-conventions = { version = "0.33.1", features = [
 	"semconv_experimental",
 ] }
 pin-project = { version = "1.2.0" }
-reqwest = { version = "0.12.28", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12.28", default-features = false, features = [
+	"json",
+	"rustls-tls",
+] }
 serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde_json = "1.0.154"
 serde_plain = "1.0.2"
-serde_with = { version = "3.25.0", default-features = false, features = ["macros", "std"] }
+serde_with = { version = "3.25.0", default-features = false, features = [
+	"macros",
+	"std",
+] }
 sysinfo = { version = "0.40.4" }
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["sync", "time"] }
