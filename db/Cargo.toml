@@ -10,37 +10,15 @@ error-type = { git = "https://github.com/blokmap/adapters.git", package = "error
 	"deadpool-diesel",
 ] }
 
-deadpool-diesel = { version = "0.7.0", features = ["postgres", "tracing"] }
-diesel = { version = "2.4.1", features = [
-	"postgres",
-	"jiff",
-	"serde_json",
-	"uuid",
-] }
-opentelemetry = "0.33.1"
-opentelemetry-semantic-conventions = { version = "0.33.1", features = [
-	"semconv_experimental",
-] }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
-thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = [
-	"fs",
-	"macros",
-	"parking_lot",
-	"rt",
-	"rt-multi-thread",
-	"signal",
-	"sync",
-	"time",
-	"tracing",
-] }
-tracing = "0.1.44"
-tracing-opentelemetry = "0.34.0"
-url = { version = "2.5.9", features = ["serde"] }
-utoipa = { version = "6.0.0", features = [
-	"axum_extras",
-	"jiff_0_2",
-	"yaml",
-	"uuid",
-] }
-uuid = { version = "1.29.3", features = ["v4", "v5", "v7", "serde"] }
+deadpool-diesel = { workspace = true }
+diesel = { workspace = true }
+opentelemetry = { workspace = true }
+opentelemetry-semantic-conventions = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-opentelemetry = { workspace = true }
+url = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }

@@ -7,21 +7,14 @@ edition = "2024"
 otel = { git = "https://github.com/blokmap/adapters.git", package = "otel" }
 error-type = { git = "https://github.com/blokmap/adapters.git", package = "error-type" }
 
-futures = "0.3.34"
-moka = { version = "0.12.16", features = ["future"] }
-opentelemetry = "0.33.1"
-opentelemetry-semantic-conventions = { version = "0.33.1", features = [
-	"semconv_experimental",
-] }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
-thiserror = "2.0.21"
-tracing = "0.1.44"
-utoipa = { version = "6.0.0", features = [
-	"axum_extras",
-	"jiff_0_2",
-	"yaml",
-	"uuid",
-] }
+futures = { workspace = true }
+moka = { workspace = true }
+opentelemetry = { workspace = true }
+opentelemetry-semantic-conventions = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true }
 
 [dev-dependencies]
 opentelemetry_sdk = { version = "0.33.1", features = ["testing"] }

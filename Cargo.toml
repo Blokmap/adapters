@@ -1,3 +1,50 @@
 [workspace]
 resolver = "3"
 members = ["db", "cache", "auth", "otel", "error-type", "error-type-derive"]
+
+[workspace.dependencies]
+arc-swap = { version = "1.9.5" }
+axum = { version = "0.8.9", default-features = false, features = ["json"] }
+axum-extra = { version = "0.12.6", default-features = false, features = ["cookie", "typed-header"] }
+bitflags = "2.13.2"
+bytes = { version = "1.12.2" }
+deadpool-diesel = { version = "0.7.0", features = ["postgres", "tracing"] }
+diesel = { version = "2.4.1", features = [
+	"postgres",
+	"jiff",
+	"serde_json",
+	"uuid",
+] }
+futures = "0.3.34"
+http-body = { version = "1.1.0" }
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto", "use_pem"] }
+moka = { version = "0.12.16", features = ["future"] }
+openidconnect = { version = "4.1.0", default-features = false, features = ["reqwest", "rustls-tls"] }
+opentelemetry = "0.33.1"
+opentelemetry-appender-tracing = "0.33.1"
+opentelemetry-http = { version = "0.33.1", default-features = false }
+opentelemetry-otlp = { version = "0.33.1", features = ["grpc-tonic"] }
+opentelemetry_sdk = "0.33.1"
+opentelemetry-semantic-conventions = { version = "0.33.1", features = [
+	"semconv_experimental",
+] }
+pin-project = { version = "1.2.0" }
+reqwest = { version = "0.12.28", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde_plain = "1.0.2"
+serde_with = { version = "3.25.0", default-features = false, features = ["macros", "std"] }
+sysinfo = { version = "0.40.4" }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["sync", "time"] }
+tower = { version = "0.5.3" }
+tracing = "0.1.44"
+tracing-opentelemetry = "0.34.0"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+url = "2.5.9"
+utoipa = { version = "6.0.0", features = [
+	"axum_extras",
+	"jiff_0_2",
+	"yaml",
+	"uuid",
+] }
+uuid = { version = "1.23.1", features = ["serde", "v7"] }
