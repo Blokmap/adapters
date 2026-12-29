@@ -1,0 +1,51 @@
+[package]
+name = "events"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = []
+# What a producer needs to publish its outbox
+publisher = [
+	"dep:lapin",
+	"dep:rabbitmq-worker",
+	"dep:tokio",
+]
+
+[dependencies]
+db = { git = "https://github.com/blokmap/adapters.git", package = "db" }
+otel = { git = "https://github.com/blokmap/adapters.git", package = "otel" }
+error-type = { git = "https://github.com/blokmap/adapters.git", package = "error-type", features = [
+	"deadpool-diesel",
+] }
+rabbitmq-worker = { git = "https://github.com/blokmap/adapters.git", package = "rabbitmq-worker", optional = true }
+
+cloudevents-sdk = { workspace = true }
+derive_more = { workspace = true }
+diesel = { workspace = true }
+jiff = { workspace = true }
+lapin = { workspace = true, optional = true }
+opentelemetry = { workspace = true }
+opentelemetry-semantic-conventions = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, optional = true }
+tracing = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+deadpool-diesel = { workspace = true }
+opentelemetry_sdk = { version = "0.33.0", features = ["testing", "metrics"] }
+tokio = { workspace = true, features = ["macros", "rt"] }
+tracing-opentelemetry = { workspace = true }
+tracing-subscriber = "0.3.23"
+
+[[test]]
+name = "broker_tests"
+required-features = ["publisher"]
+
+[[test]]
+name = "database_tests"
+required-features = ["publisher"]

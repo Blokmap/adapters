@@ -1,0 +1,26 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001004",
+	"type": "com.blokmap.tag.created",
+	"source": "tag",
+	"subject": "3",
+	"time": "2027-01-14T09:04:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000012",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4704-00f067aa0ba902b7-01",
+	"data": {
+		"tag": {
+			"slug": "quiet",
+			"name": {
+				"nl": "Stil",
+				"en": "Quiet",
+				"fr": "Calme",
+				"de": "Ruhig"
+			},
+			"icon": "volume-off",
+			"isQuickFilter": true
+		}
+	}
+}

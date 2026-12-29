@@ -1,0 +1,18 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001039",
+	"type": "com.blokmap.profile.fields-of-study.updated",
+	"source": "profile",
+	"subject": "01936f3a-0000-7000-8000-000000000001",
+	"time": "2027-01-14T09:39:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000001",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4727-00f067aa0ba902b7-01",
+	"data": {
+		"fieldOfStudyIds": [
+			7
+		]
+	}
+}

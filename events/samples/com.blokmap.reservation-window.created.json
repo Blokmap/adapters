@@ -1,0 +1,23 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001022",
+	"type": "com.blokmap.reservation-window.created",
+	"source": "reservation-window",
+	"subject": "21",
+	"time": "2027-01-14T09:22:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000011",
+	"eventparent": "01936f3a-0000-7000-8000-000000000900",
+	"eventroot": "01936f3a-0000-7000-8000-000000000900",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4716-00f067aa0ba902b7-01",
+	"data": {
+		"locationId": "01936f3a-0000-7000-8000-000000000002",
+		"institutionId": "01936f3a-0000-7000-8000-000000000003",
+		"reservationWindow": {
+			"weekday": 2,
+			"startTime": "19:00:00"
+		}
+	}
+}

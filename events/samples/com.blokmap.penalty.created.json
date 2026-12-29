@@ -1,0 +1,17 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001038",
+	"type": "com.blokmap.penalty.created",
+	"source": "penalty",
+	"subject": "01936f3a-0000-7000-8000-000000000009",
+	"time": "2027-01-14T09:38:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "system",
+	"actorid": "penalty_worker",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4726-00f067aa0ba902b7-01",
+	"data": {
+		"profileId": "01936f3a-0000-7000-8000-000000000001",
+		"penaltyType": "MissedReservation"
+	}
+}

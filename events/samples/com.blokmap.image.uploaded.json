@@ -1,0 +1,23 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001031",
+	"type": "com.blokmap.image.uploaded",
+	"source": "image",
+	"subject": "01936f3a-0000-7000-8000-000000000006",
+	"time": "2027-01-14T09:31:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000011",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e471f-00f067aa0ba902b7-01",
+	"data": {
+		"locationId": "01936f3a-0000-7000-8000-000000000002",
+		"institutionId": "01936f3a-0000-7000-8000-000000000003",
+		"owner": {
+			"type": "location",
+			"id": "01936f3a-0000-7000-8000-000000000002",
+			"index": 0
+		},
+		"kind": "file"
+	}
+}

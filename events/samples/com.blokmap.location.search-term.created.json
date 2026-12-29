@@ -1,0 +1,18 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001016",
+	"type": "com.blokmap.location.search-term.created",
+	"source": "location",
+	"subject": "01936f3a-0000-7000-8000-000000000002",
+	"time": "2027-01-14T09:16:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000011",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4710-00f067aa0ba902b7-01",
+	"data": {
+		"locationId": "01936f3a-0000-7000-8000-000000000002",
+		"institutionId": "01936f3a-0000-7000-8000-000000000003",
+		"term": "krook"
+	}
+}

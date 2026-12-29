@@ -1,0 +1,26 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001036",
+	"type": "com.blokmap.reservation.updated",
+	"source": "reservation",
+	"subject": "01936f3a-0000-7000-8000-000000000008",
+	"time": "2027-01-14T09:36:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000001",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4724-00f067aa0ba902b7-01",
+	"data": {
+		"profileId": "01936f3a-0000-7000-8000-000000000001",
+		"locationId": "01936f3a-0000-7000-8000-000000000002",
+		"institutionId": "01936f3a-0000-7000-8000-000000000003",
+		"zoneId": 12,
+		"openingTimeId": 345,
+		"startsAt": "2027-01-15T08:00:00Z",
+		"endsAt": "2027-01-15T11:30:00Z",
+		"from": "Created",
+		"to": "Present",
+		"seatNumber": null,
+		"fromZoneId": null
+	}
+}

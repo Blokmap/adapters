@@ -1,0 +1,37 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001005",
+	"type": "com.blokmap.tag.updated",
+	"source": "tag",
+	"subject": "3",
+	"time": "2027-01-14T09:05:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000012",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4705-00f067aa0ba902b7-01",
+	"data": {
+		"before": {
+			"slug": "quiet",
+			"name": {
+				"nl": "Stil",
+				"en": "Quiet",
+				"fr": "Calme",
+				"de": "Ruhig"
+			},
+			"icon": "volume-off",
+			"isQuickFilter": true
+		},
+		"after": {
+			"slug": "quiet",
+			"name": {
+				"nl": "Stil",
+				"en": "Quiet",
+				"fr": "Calme",
+				"de": "Ruhig"
+			},
+			"icon": "volume-off",
+			"isQuickFilter": false
+		}
+	}
+}

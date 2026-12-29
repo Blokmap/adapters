@@ -1,0 +1,22 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001000",
+	"type": "com.blokmap.cache.recreated",
+	"source": "cache",
+	"subject": "tags",
+	"time": "2027-01-14T09:00:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000012",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4700-00f067aa0ba902b7-01",
+	"data": {
+		"name": "tags",
+		"maxCapacity": 1000,
+		"tti": {
+			"secs": 300,
+			"nanos": 0
+		},
+		"ttl": null
+	}
+}

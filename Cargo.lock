@@ -280,7 +280,6 @@ checksum = "31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90"
 dependencies = [
  "axum-core",
  "bytes",
- "form_urlencoded",
  "futures-util",
  "http",
  "http-body",
@@ -296,13 +295,11 @@ dependencies = [
  "serde_core",
  "serde_json",
  "serde_path_to_error",
- "serde_urlencoded",
  "sync_wrapper",
  "tokio",
  "tower",
  "tower-layer",
  "tower-service",
- "tracing",
 ]
 
 [[package]]
@@ -321,7 +318,6 @@ dependencies = [
  "sync_wrapper",
  "tower-layer",
  "tower-service",
- "tracing",
 ]
 
 [[package]]
@@ -456,7 +452,7 @@ dependencies = [
 [[package]]
 name = "blokmap-auth"
 version = "0.1.0"
-source = "git+https://github.com/blokmap/adapters.git#82d9268a49cc9571d96c2a8968ab39615a21549b"
+source = "git+https://github.com/blokmap/adapters.git#b528edd7a76b391fce392c2f45850692b117eba5"
 dependencies = [
  "arc-swap",
  "axum",
@@ -464,12 +460,16 @@ dependencies = [
  "bitflags",
  "jsonwebtoken",
  "openidconnect",
+ "opentelemetry",
+ "opentelemetry-http",
  "reqwest 0.12.28",
  "serde",
  "serde_plain",
  "serde_with",
  "thiserror 2.0.24",
  "tokio",
+ "tracing",
+ "tracing-opentelemetry",
  "url",
  "uuid",
 ]
@@ -585,6 +585,25 @@ checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
 dependencies = [
  "crypto-common 0.1.7",
  "inout",
+]
+
+[[package]]
+name = "cloudevents-sdk"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47598c8e3f47e1cfb787750e1bef5de56cb288d757b7b753ace8b5f5b6a1c7f8"
+dependencies = [
+ "base64 0.22.1",
+ "bitflags",
+ "chrono",
+ "delegate-attr",
+ "hostname",
+ "serde",
+ "serde_json",
+ "snafu",
+ "url",
+ "uuid",
+ "web-sys",
 ]
 
 [[package]]
@@ -869,6 +888,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "db"
+version = "0.1.0"
+source = "git+https://github.com/blokmap/adapters.git#b528edd7a76b391fce392c2f45850692b117eba5"
+dependencies = [
+ "blokmap-auth 0.1.0 (git+https://github.com/blokmap/adapters.git)",
+ "deadpool-diesel",
+ "diesel",
+ "error-type 0.1.0 (git+https://github.com/blokmap/adapters.git)",
+ "opentelemetry",
+ "opentelemetry-semantic-conventions",
+ "otel 0.1.0 (git+https://github.com/blokmap/adapters.git)",
+ "serde",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "tracing-opentelemetry",
+ "url",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
 name = "deadpool"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -906,6 +947,17 @@ checksum = "e385cc95d3d582c328b36d1ff90feac061102b001894b555e6b465a2e0eaabbf"
 dependencies = [
  "deadpool-runtime",
  "tracing",
+]
+
+[[package]]
+name = "delegate-attr"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a84c9a9c129b98e707ac9a31e204c10c064dd9f949b7da362310ff1a8b137d79"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.11",
 ]
 
 [[package]]
@@ -964,6 +1016,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "derive_more"
+version = "2.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d751e9e49156b02b44f9c1815bcb94b984cdcc4396ecc32521c739452808b134"
+dependencies = [
+ "derive_more-impl",
+]
+
+[[package]]
+name = "derive_more-impl"
+version = "2.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "799a97264921d8623a957f6c3b9011f3b5492f557bbb7a5a19b7fa6d06ba8dcb"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "rustc_version",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1205,7 +1278,7 @@ dependencies = [
 [[package]]
 name = "error-type"
 version = "0.1.0"
-source = "git+https://github.com/blokmap/adapters.git#82d9268a49cc9571d96c2a8968ab39615a21549b"
+source = "git+https://github.com/blokmap/adapters.git#b528edd7a76b391fce392c2f45850692b117eba5"
 dependencies = [
  "deadpool-diesel",
  "error-type-derive 0.1.0 (git+https://github.com/blokmap/adapters.git)",
@@ -1228,7 +1301,7 @@ dependencies = [
 [[package]]
 name = "error-type-derive"
 version = "0.1.0"
-source = "git+https://github.com/blokmap/adapters.git#82d9268a49cc9571d96c2a8968ab39615a21549b"
+source = "git+https://github.com/blokmap/adapters.git#b528edd7a76b391fce392c2f45850692b117eba5"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -1254,6 +1327,34 @@ checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
 dependencies = [
  "event-listener",
  "pin-project-lite",
+]
+
+[[package]]
+name = "events"
+version = "0.1.0"
+dependencies = [
+ "cloudevents-sdk",
+ "db 0.1.0 (git+https://github.com/blokmap/adapters.git)",
+ "deadpool-diesel",
+ "derive_more",
+ "diesel",
+ "error-type 0.1.0 (git+https://github.com/blokmap/adapters.git)",
+ "jiff 1.1.1",
+ "lapin",
+ "opentelemetry",
+ "opentelemetry-semantic-conventions",
+ "opentelemetry_sdk",
+ "otel 0.1.0 (git+https://github.com/blokmap/adapters.git)",
+ "rabbitmq-worker 0.1.0 (git+https://github.com/blokmap/adapters.git)",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "tracing-opentelemetry",
+ "tracing-subscriber",
+ "utoipa",
+ "uuid",
 ]
 
 [[package]]
@@ -1647,6 +1748,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f"
 dependencies = [
  "digest 0.11.3",
+]
+
+[[package]]
+name = "hostname"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "617aaa3557aef3810a6369d0a99fac8a080891b68bd9f9812a1eeda0c0730cbd"
+dependencies = [
+ "cfg-if",
+ "libc",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -2713,7 +2825,7 @@ dependencies = [
 [[package]]
 name = "otel"
 version = "0.1.0"
-source = "git+https://github.com/blokmap/adapters.git#82d9268a49cc9571d96c2a8968ab39615a21549b"
+source = "git+https://github.com/blokmap/adapters.git#b528edd7a76b391fce392c2f45850692b117eba5"
 dependencies = [
  "axum",
  "bytes",
@@ -2733,6 +2845,7 @@ dependencies = [
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -3222,6 +3335,28 @@ dependencies = [
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "rabbitmq-worker"
+version = "0.1.0"
+source = "git+https://github.com/blokmap/adapters.git#b528edd7a76b391fce392c2f45850692b117eba5"
+dependencies = [
+ "error-type 0.1.0 (git+https://github.com/blokmap/adapters.git)",
+ "futures",
+ "jiff 1.1.1",
+ "lapin",
+ "opentelemetry",
+ "opentelemetry-semantic-conventions",
+ "otel 0.1.0 (git+https://github.com/blokmap/adapters.git)",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "tracing-opentelemetry",
  "url",
  "uuid",
 ]
@@ -4021,6 +4156,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
+name = "snafu"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e84b3f4eacbf3a1ce05eac6763b4d629d60cbc94d632e4092c54ade71f1e1a2"
+dependencies = [
+ "snafu-derive",
+]
+
+[[package]]
+name = "snafu-derive"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1c97747dbf44bb1ca44a561ece23508e99cb592e862f22222dcf42f51d1e451"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "socket2"
 version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4511,7 +4667,6 @@ version = "0.1.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9261c4c33832b1ab2d4467efefbcb48b616461db0bc85dbbb398ef8058d71e77"
 dependencies = [
- "log",
  "pin-project-lite",
  "tracing-attributes",
  "tracing-core",

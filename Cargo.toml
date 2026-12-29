@@ -3,6 +3,7 @@ resolver = "3"
 members = [
 	"db",
 	"cache",
+	"events",
 	"auth",
 	"otel",
 	"error-type",
@@ -19,7 +20,9 @@ axum-extra = { version = "0.12.6", default-features = false, features = [
 ] }
 bitflags = "2.13.2"
 bytes = { version = "1.12.2" }
+cloudevents-sdk = "0.9.0"
 deadpool-diesel = { version = "0.7.0", features = ["postgres", "tracing"] }
+derive_more = { version = "2.1.1", features = ["from"] }
 diesel = { version = "2.4.1", features = [
 	"postgres",
 	"jiff",

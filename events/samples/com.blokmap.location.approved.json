@@ -1,0 +1,54 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001010",
+	"type": "com.blokmap.location.approved",
+	"source": "location",
+	"subject": "01936f3a-0000-7000-8000-000000000002",
+	"time": "2027-01-14T09:10:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000012",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e470a-00f067aa0ba902b7-01",
+	"data": {
+		"locationId": "01936f3a-0000-7000-8000-000000000002",
+		"institutionId": "01936f3a-0000-7000-8000-000000000003",
+		"location": {
+			"name": "De Krook",
+			"description": {
+				"nl": "Stadsbibliotheek",
+				"en": "City library",
+				"fr": null,
+				"de": null
+			},
+			"excerpt": {
+				"nl": "Studeren in de bib",
+				"en": "Study at the library",
+				"fr": null,
+				"de": null
+			},
+			"institutionId": "01936f3a-0000-7000-8000-000000000003",
+			"timezone": "Europe/Brussels",
+			"isVisible": true,
+			"street": "Miriam Makebaplein",
+			"number": "1",
+			"zip": "9000",
+			"city": "Gent",
+			"country": "BE",
+			"latitude": 51.0496,
+			"longitude": 3.7286,
+			"reservationWindowLength": 1,
+			"waitingRoomSeconds": 900,
+			"isReservationScannable": true,
+			"checkIn": {
+				"periodStartSeconds": 900,
+				"periodEndSeconds": 1800
+			},
+			"approvedAt": "2026-12-01T10:15:00Z",
+			"approvedBy": "01936f3a-0000-7000-8000-000000000012",
+			"rejectedAt": null,
+			"rejectedBy": null,
+			"rejectedReason": null
+		}
+	}
+}

@@ -1,0 +1,16 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001044",
+	"type": "com.blokmap.outbox.day.counted",
+	"source": "outbox",
+	"subject": "2027-01-13",
+	"time": "2027-01-14T09:44:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "system",
+	"actorid": "event_publisher",
+	"data": {
+		"day": "2027-01-13",
+		"count": 6204
+	}
+}

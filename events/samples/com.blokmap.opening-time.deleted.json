@@ -1,0 +1,25 @@
+{
+	"specversion": "1.0",
+	"id": "01936f3a-0000-7000-8000-000000001021",
+	"type": "com.blokmap.opening-time.deleted",
+	"source": "opening-time",
+	"subject": "345",
+	"time": "2027-01-14T09:21:11.482Z",
+	"datacontenttype": "application/json",
+	"producer": "core",
+	"actortype": "user",
+	"actorid": "01936f3a-0000-7000-8000-000000000011",
+	"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4715-00f067aa0ba902b7-01",
+	"data": {
+		"locationId": "01936f3a-0000-7000-8000-000000000002",
+		"institutionId": "01936f3a-0000-7000-8000-000000000003",
+		"openingTime": {
+			"sequenceId": "01936f3a-0000-7000-8000-000000000010",
+			"day": "2027-01-15",
+			"startTime": "09:00:00",
+			"endTime": "12:30:00",
+			"startsAt": "2027-01-15T08:00:00Z",
+			"endsAt": "2027-01-15T11:30:00Z"
+		}
+	}
+}
