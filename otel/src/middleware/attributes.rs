@@ -141,7 +141,7 @@ impl HttpMetricAttributes {
 			{NETWORK_PROTOCOL_VERSION} = http_version(request.version()),
 			{ERROR_TYPE} = Empty,
 			{SERVER_ADDRESS} = server_address,
-			{SERVER_PORT} = server_port,
+			{SERVER_PORT} = server_port.map(i64::from),
 			{CLIENT_ADDRESS} = client_address,
 			{USER_AGENT_ORIGINAL} = header_str(headers, &USER_AGENT),
 		)

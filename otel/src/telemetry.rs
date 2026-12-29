@@ -23,10 +23,15 @@ use opentelemetry_sdk::propagation::TraceContextPropagator;
 use opentelemetry_sdk::trace::SdkTracerProvider;
 use opentelemetry_semantic_conventions::SCHEMA_URL;
 use opentelemetry_semantic_conventions::attribute::SERVICE_NAMESPACE;
-use opentelemetry_semantic_conventions::resource::DEPLOYMENT_ENVIRONMENT_NAME;
+use opentelemetry_semantic_conventions::resource::{
+	DEPLOYMENT_ENVIRONMENT_NAME,
+	SERVICE_INSTANCE_ID,
+	SERVICE_VERSION,
+};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
+use uuid::Uuid;
 
 /// Output format of the local (stdout) log layer
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -46,6 +51,7 @@ pub struct TelemetryConfig {
 	pub log_format:        LogFormat,
 	pub service_name:      String,
 	pub service_namespace: String,
+	pub service_version:   Option<String>,
 	pub environment:       String,
 	pub otlp_url:          String,
 	pub auth_token:        String,
@@ -67,10 +73,18 @@ impl TelemetryConfig {
 			log_format: LogFormat::default(),
 			service_name,
 			service_namespace,
+			service_version: None,
 			environment,
 			otlp_url,
 			auth_token,
 		}
+	}
+
+	/// Set which build of the service this is, eg. a commit
+	#[must_use]
+	pub fn with_service_version(mut self, service_version: String) -> Self {
+		self.service_version = Some(service_version);
+		self
 	}
 
 	/// Set the output format of the local (stdout) log layer
@@ -79,6 +93,26 @@ impl TelemetryConfig {
 		self.log_format = log_format;
 		self
 	}
+}
+
+/// What every span, log line and metric says about this process
+fn build_resource(config: &TelemetryConfig) -> Resource {
+	let mut attributes = vec![
+		KeyValue::new(SERVICE_NAMESPACE, config.service_namespace.clone()),
+		// Tells replicas apart, and a restarted one from the one before it
+		KeyValue::new(SERVICE_INSTANCE_ID, Uuid::now_v7().to_string()),
+		KeyValue::new(DEPLOYMENT_ENVIRONMENT_NAME, config.environment.clone()),
+	];
+
+	if let Some(service_version) = &config.service_version {
+		attributes
+			.push(KeyValue::new(SERVICE_VERSION, service_version.clone()));
+	}
+
+	Resource::builder()
+		.with_service_name(config.service_name.clone())
+		.with_schema_url(attributes, SCHEMA_URL)
+		.build()
 }
 
 #[allow(clippy::struct_field_names)]
@@ -138,22 +172,7 @@ impl InstrumentationProvider {
 			.with_interval(Duration::from_secs(45))
 			.build();
 
-		let resource = Resource::builder()
-			.with_service_name(config.service_name.clone())
-			.with_schema_url(
-				[
-					KeyValue::new(
-						SERVICE_NAMESPACE,
-						config.service_namespace.clone(),
-					),
-					KeyValue::new(
-						DEPLOYMENT_ENVIRONMENT_NAME,
-						config.environment.clone(),
-					),
-				],
-				SCHEMA_URL,
-			)
-			.build();
+		let resource = build_resource(config);
 
 		let tracer_provider = SdkTracerProvider::builder()
 			.with_batch_exporter(span_exporter)
@@ -211,5 +230,52 @@ impl Drop for InstrumentationProvider {
 		if let Err(err) = self.meter_provider.shutdown() {
 			eprintln!("{err:?}");
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use opentelemetry::Key;
+
+	use super::*;
+
+	fn config() -> TelemetryConfig {
+		TelemetryConfig::new(
+			EnvFilter::default(),
+			String::from("core"),
+			String::from("blokmap"),
+			String::from("staging"),
+			String::new(),
+			String::new(),
+		)
+	}
+
+	fn attribute(
+		resource: &Resource,
+		name: &'static str,
+	) -> Option<opentelemetry::Value> {
+		resource.get(&Key::from_static_str(name))
+	}
+
+	#[test]
+	fn the_resource_says_which_build_and_replica_it_is() {
+		let versioned = config().with_service_version(String::from("82ebf91"));
+		let resource = build_resource(&versioned);
+
+		for (name, value) in [
+			("service.name", "core"),
+			("service.namespace", "blokmap"),
+			("service.version", "82ebf91"),
+			(DEPLOYMENT_ENVIRONMENT_NAME, "staging"),
+		] {
+			assert_eq!(attribute(&resource, name), Some(value.into()));
+		}
+
+		let another = build_resource(&config());
+		assert_eq!(attribute(&another, SERVICE_VERSION), None);
+		assert_ne!(
+			attribute(&another, SERVICE_INSTANCE_ID),
+			attribute(&resource, SERVICE_INSTANCE_ID),
+		);
 	}
 }

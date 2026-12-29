@@ -228,7 +228,8 @@ where
 		};
 
 		let status = res.status();
-		this.span.record(HTTP_RESPONSE_STATUS_CODE, status.as_u16());
+		// Signed, as `tracing_opentelemetry` turns unsigned numbers into text
+		this.span.record(HTTP_RESPONSE_STATUS_CODE, i64::from(status.as_u16()));
 		if status.is_server_error() {
 			this.span.record(ERROR_TYPE, status.as_str());
 			this.span.record("otel.status_code", "error");
