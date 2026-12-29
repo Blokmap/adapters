@@ -76,6 +76,9 @@ pub(crate) static DB_METRICS: LazyLock<DbMetrics> = LazyLock::new(|| {
 /// [`DbClient::new`](crate::DbClient::new)
 static SERVER_ATTRIBUTES: OnceLock<Vec<KeyValue>> = OnceLock::new();
 
+/// The name of the database, set along with [`SERVER_ATTRIBUTES`]
+static NAMESPACE: OnceLock<String> = OnceLock::new();
+
 /// Fallback for [`SERVER_ATTRIBUTES`] when no client was created (eg. tests)
 static SYSTEM_ATTRIBUTES: LazyLock<Vec<KeyValue>> =
 	LazyLock::new(|| vec![KeyValue::new(DB_SYSTEM_NAME, "postgresql")]);
@@ -84,12 +87,21 @@ static SYSTEM_ATTRIBUTES: LazyLock<Vec<KeyValue>> =
 ///
 /// Only the first call has an effect, the process talks to a single database
 pub(crate) fn set_server_attributes(target: &DbTarget) {
+	let _ = NAMESPACE.set(target.database.clone());
 	let _ = SERVER_ATTRIBUTES.set(vec![
 		KeyValue::new(DB_SYSTEM_NAME, "postgresql"),
 		KeyValue::new(DB_NAMESPACE, target.database.clone()),
 		KeyValue::new(SERVER_ADDRESS, target.host.clone()),
 		KeyValue::new(SERVER_PORT, i64::from(target.port)),
 	]);
+}
+
+/// The `db.namespace` of a query span: the name of the database, [`None`] if
+/// no client was created yet
+#[inline]
+#[must_use]
+pub fn db_namespace() -> Option<&'static str> {
+	NAMESPACE.get().map(String::as_str)
 }
 
 fn server_attributes() -> &'static [KeyValue] {

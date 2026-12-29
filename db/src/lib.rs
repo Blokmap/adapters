@@ -44,7 +44,7 @@ pub use attributes::*;
 pub use constraint::{Constraint, ConstraintKind};
 pub use error::*;
 pub use events::{CollectedEvent, event_notifier};
-pub use metrics::{DbErrorInfo, DbOp, observe, observe_rows};
+pub use metrics::{DbErrorInfo, DbOp, db_namespace, observe, observe_rows};
 pub use pagination::*;
 pub use record::*;
 pub use types::*;
