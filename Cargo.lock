@@ -435,6 +435,9 @@ dependencies = [
  "bitflags",
  "jsonwebtoken",
  "openidconnect",
+ "opentelemetry",
+ "opentelemetry-http",
+ "opentelemetry_sdk",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -443,6 +446,9 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tower",
+ "tracing",
+ "tracing-opentelemetry",
+ "tracing-subscriber",
  "url",
  "uuid",
 ]
@@ -2701,6 +2707,7 @@ dependencies = [
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]

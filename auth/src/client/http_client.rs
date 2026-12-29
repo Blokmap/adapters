@@ -11,10 +11,15 @@ use openidconnect::{
 	HttpRequest,
 	IssuerUrl,
 };
+use opentelemetry::global;
+use opentelemetry_http::HeaderInjector;
 #[cfg(feature = "client")]
 use reqwest::StatusCode;
+use reqwest::header::HeaderMap;
 use reqwest::{Client, Method, RequestBuilder, Response};
 use serde::Serialize;
+use tracing::Span;
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 use url::Url;
 
 #[cfg(feature = "client")]
@@ -218,7 +223,8 @@ impl<'c> AsyncHttpClient<'c> for HttpClient<HttpUnauthenticated> {
 	type Error = HttpClientError<reqwest::Error>;
 	type Future = <Client as AsyncHttpClient<'c>>::Future;
 
-	fn call(&'c self, request: HttpRequest) -> Self::Future {
+	fn call(&'c self, mut request: HttpRequest) -> Self::Future {
+		request.headers_mut().extend(trace_headers());
 		self.client.call(request)
 	}
 }
@@ -255,7 +261,8 @@ impl<State: HttpRequestHandler> HttpClient<State> {
 		method: Method,
 	) -> Result<RequestBuilder> {
 		let url = Url::parse(endpoint)?;
-		let mut request = self.client.request(method, url);
+		let mut request =
+			self.client.request(method, url).headers(trace_headers());
 
 		if let Some(body) = data {
 			request = request.json(body);
@@ -334,4 +341,17 @@ impl<State: HttpRequestHandler> HttpClient<State> {
 	pub async fn delete(&self, endpoint: &str) -> Result<Response> {
 		self.request::<()>(endpoint, None, Method::DELETE).await
 	}
+}
+
+/// The trace context of the current span (W3C `traceparent`), so the receiver
+/// of a request continues its trace. Empty if there is none.
+fn trace_headers() -> HeaderMap {
+	let context = Span::current().context();
+	let mut headers = HeaderMap::new();
+
+	global::get_text_map_propagator(|propagator| {
+		propagator.inject_context(&context, &mut HeaderInjector(&mut headers));
+	});
+
+	headers
 }

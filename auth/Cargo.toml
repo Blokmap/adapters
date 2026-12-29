@@ -5,9 +5,27 @@ edition = "2024"
 
 [features]
 default = ["authorization", "jwks"]
-client = ["dep:arc-swap", "dep:openidconnect", "dep:reqwest", "dep:tokio"]
+client = [
+	"dep:arc-swap",
+	"dep:openidconnect",
+	"dep:opentelemetry",
+	"dep:opentelemetry-http",
+	"dep:reqwest",
+	"dep:tokio",
+	"dep:tracing",
+	"dep:tracing-opentelemetry",
+]
 authorization = ["client"]
-jwks = ["dep:arc-swap", "dep:openidconnect", "dep:reqwest", "dep:tokio"]
+jwks = [
+	"dep:arc-swap",
+	"dep:openidconnect",
+	"dep:opentelemetry",
+	"dep:opentelemetry-http",
+	"dep:reqwest",
+	"dep:tokio",
+	"dep:tracing",
+	"dep:tracing-opentelemetry",
+]
 
 [dependencies]
 arc-swap = { workspace = true, optional = true }
@@ -16,16 +34,22 @@ axum-extra = { workspace = true }
 bitflags = { workspace = true }
 jsonwebtoken = { workspace = true }
 openidconnect = { workspace = true, optional = true }
+opentelemetry = { workspace = true, optional = true }
+opentelemetry-http = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_plain = { workspace = true }
 serde_with = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+tracing-opentelemetry = { workspace = true, optional = true }
 url = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+opentelemetry_sdk = { version = "0.33.1", features = ["testing"] }
+tracing-subscriber = { workspace = true }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
 serde_json = "1.0.154"
 tower = { version = "0.5.3", features = ["util"] }
