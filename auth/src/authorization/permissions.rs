@@ -31,6 +31,8 @@ bitflags! {
 		const CreateLocations = 1 << 5;
 		/// Member can update and delete locations for this institution
 		const ManageLocations = 1 << 6;
+		/// Member can view the audit log
+		const ViewAuditLog = 1 << 7;
 	}
 }
 
